@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#0e0e0e" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Hábitos" />
+<title>Habit Tracker</title>
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;800&display=swap" rel="stylesheet" />
+<style>
+:root {
+  --black: #0e0e0e;
+  --lime: #c8d400;
+  --pink: #f0507a;
+  --white: #f5f4ef;
+  --surface: #181818;
+  --surface2: #222222;
+  --surface3: #2d2d2d;
+  --border: rgba(255,255,255,0.08);
+  --muted: rgba(255,255,255,0.38);
+  --green: #56cf72;
+  --red: #e24b4a;
+  --amber: #f5a623;
+  --radius: 14px;
+  --radius-sm: 8px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bot: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html { background: var(--black); color: var(--white); font-family: 'Syne', sans-serif; }
+body { min-height: 100dvh; padding-bottom: calc(72px + var(--safe-bot)); overscroll-behavior: none; }
+
+/* ── SPLASH ── */
+#splash {
+  position: fixed; inset: 0; background: var(--black);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 999; gap: 16px; transition: opacity 0.4s;
+}
+#splash.hidden { opacity: 0; pointer-events: none; }
+.splash-title { font-size: 28px; font-weight: 800; letter-spacing: -0.5px; }
+.splash-sub { font-size: 13px; color: var(--muted); font-family: 'DM Mono', monospace; }
+.splash-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--lime); animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.7)} }
+
+/* ── HEADER ── */
+.header {
+  background: rgba(14,14,14,0.92); backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+  padding: calc(14px + var(--safe-top)) 16px 12px;
+  position: sticky; top: 0; z-index: 50;
+}
+.header-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.app-wordmark { font-size: 11px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); font-family: 'DM Mono', monospace; }
+.sync-badge { display: flex; align-items: center; gap: 5px; font-size: 11px; font-family: 'DM Mono', monospace; color: var(--muted); }
+.sync-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--surface3); }
+.sync-dot.online { background: var(--green); }
+.sync-dot.syncing { background: var(--amber); animation: pulse 0.8s infinite; }
+
+.month-row { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 10px; }
+.nav-btn { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); width: 34px; height: 34px; cursor: pointer; color: var(--white); font-size: 20px; display: flex; align-items: center; justify-content: center; }
+.nav-btn:active { background: var(--surface3); transform: scale(0.94); }
+.month-label { font-size: 17px; font-weight: 800; min-width: 160px; text-align: center; }
+
+/* ── PERSON TABS ── */
+.person-bar { display: flex; gap: 8px; }
+.ptab {
+  flex: 1; padding: 9px 12px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border); background: var(--surface2);
+  cursor: pointer; transition: all 0.18s;
+  display: flex; align-items: center; gap: 8px;
+}
+.ptab-avatar { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+.ptab-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ptab-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ptab-pct { font-size: 10px; font-family: 'DM Mono', monospace; color: var(--muted); }
+.ptab.active-j { background: var(--lime); border-color: var(--lime); }
+.ptab.active-j .ptab-name, .ptab.active-j .ptab-pct { color: var(--black); }
+.ptab.active-j .ptab-avatar { background: rgba(0,0,0,0.15); color: var(--black); }
+.ptab.active-n { background: var(--pink); border-color: var(--pink); }
+.ptab.active-n .ptab-pct { color: rgba(255,255,255,0.65); }
+.ptab.active-n .ptab-avatar { background: rgba(255,255,255,0.2); }
+
+/* ── MAIN ── */
+.main { padding: 14px 14px 0; }
+
+/* ── OVERALL CARD ── */
+.overall-card {
+  border-radius: var(--radius); border: 1px solid var(--border);
+  background: var(--surface); padding: 14px 16px; margin-bottom: 12px;
+  cursor: pointer; transition: border-color 0.2s;
+}
+.overall-card:active { transform: scale(0.99); }
+.oc-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.oc-label { font-size: 11px; font-family: 'DM Mono', monospace; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); }
+.oc-pct { font-size: 30px; font-weight: 800; line-height: 1; }
+.oc-status { font-size: 12px; font-weight: 600; margin-top: 2px; }
+.oc-sub { font-size: 11px; color: var(--muted); font-family: 'DM Mono', monospace; }
+.oc-stats { display: flex; gap: 12px; margin-bottom: 10px; }
+.oc-stat { text-align: center; }
+.oc-stat-val { font-size: 18px; font-weight: 700; }
+.oc-stat-lbl { font-size: 10px; color: var(--muted); font-family: 'DM Mono', monospace; }
+
+/* ── PROGRESS BAR ── */
+.pbar-wrap { height: 5px; background: var(--surface3); border-radius: 3px; overflow: hidden; }
+.pbar-fill { height: 100%; border-radius: 3px; transition: width 0.5s cubic-bezier(.4,0,.2,1); }
+
+/* ── LEGEND ── */
+.legend { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.legend-item { display: flex; align-items: center; gap: 4px; font-size: 10px; color: var(--muted); font-family: 'DM Mono', monospace; }
+.legend-pip { width: 10px; height: 10px; border-radius: 50%; }
+
+/* ── SECTION LABEL ── */
+.section-lbl { font-size: 10px; font-family: 'DM Mono', monospace; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+
+/* ── HABIT CARDS ── */
+.hcard { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 10px; overflow: hidden; transition: border-color 0.2s; }
+.hcard-head { display: flex; align-items: center; gap: 8px; padding: 11px 13px 6px; }
+.hcard-name-input {
+  flex: 1; background: transparent; border: none; outline: none;
+  color: var(--white); font-size: 14px; font-weight: 600;
+  font-family: 'Syne', sans-serif; min-width: 0;
+}
+.hcard-badge { padding: 3px 8px; border-radius: 20px; font-size: 10px; font-weight: 700; font-family: 'DM Mono', monospace; white-space: nowrap; flex-shrink: 0; }
+.hcard-del { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 15px; padding: 2px 4px; flex-shrink: 0; }
+.hcard-del:active { color: var(--red); }
+.hcard-stats { padding: 0 13px 5px; }
+.hcard-mini { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); font-family: 'DM Mono', monospace; margin-bottom: 5px; }
+.dots-scroll { overflow-x: auto; padding: 5px 13px 11px; -webkit-overflow-scrolling: touch; }
+.dots-row { display: flex; gap: 5px; min-width: max-content; }
+.dwrap { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.dnum { font-size: 9px; color: var(--muted); font-family: 'DM Mono', monospace; text-align: center; line-height: 1.2; }
+.dot { width: 23px; height: 23px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.12); cursor: pointer; transition: transform 0.1s; }
+.dot:active { transform: scale(0.8); }
+.dot.done { background: var(--green); border-color: var(--green); }
+.dot.fail { background: var(--red); border-color: var(--red); }
+.dot.future { opacity: 0.2; pointer-events: none; }
+.dot.today-ring { border-color: var(--lime) !important; border-width: 2px; }
+
+/* ── ADD HABIT ── */
+.add-wrap { background: var(--surface); border: 1px dashed rgba(255,255,255,0.12); border-radius: var(--radius); padding: 11px 13px; display: flex; gap: 8px; margin-bottom: 20px; }
+.add-input { flex: 1; background: transparent; border: none; outline: none; color: var(--white); font-size: 14px; font-family: 'Syne', sans-serif; }
+.add-input::placeholder { color: var(--muted); }
+.add-btn { border: none; border-radius: var(--radius-sm); padding: 7px 14px; font-weight: 700; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.add-btn-j { background: var(--lime); color: var(--black); }
+.add-btn-n { background: var(--pink); color: var(--white); }
+
+/* ── NAME MODAL ── */
+.modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 200; display: flex; align-items: flex-end; opacity: 0; pointer-events: none; transition: opacity 0.25s; }
+.modal-bg.open { opacity: 1; pointer-events: all; }
+.modal { background: var(--surface); border-radius: 20px 20px 0 0; padding: 20px 18px calc(20px + var(--safe-bot)); width: 100%; transform: translateY(100%); transition: transform 0.3s cubic-bezier(.4,0,.2,1); }
+.modal-bg.open .modal { transform: translateY(0); }
+.modal-title { font-size: 16px; font-weight: 700; margin-bottom: 14px; }
+.modal-input { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 11px 13px; color: var(--white); font-size: 15px; font-family: 'Syne', sans-serif; outline: none; margin-bottom: 10px; }
+.modal-input:focus { border-color: var(--lime); }
+.modal-btns { display: flex; gap: 8px; }
+.modal-save { flex: 1; background: var(--lime); color: var(--black); border: none; border-radius: var(--radius-sm); padding: 12px; font-weight: 700; font-size: 14px; cursor: pointer; }
+.modal-cancel { background: var(--surface2); color: var(--white); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 18px; font-size: 14px; cursor: pointer; }
+
+/* scrollbar */
+::-webkit-scrollbar { width: 3px; height: 3px; }
+::-webkit-scrollbar-thumb { background: var(--surface3); border-radius: 2px; }
+
+/* color classes */
+.c-red { color: var(--red); } .c-amber { color: var(--amber); }
+.c-green { color: var(--green); } .c-lime { color: #9ea800; }
+.pill-red { background: rgba(226,75,74,0.18); color: var(--red); }
+.pill-amber { background: rgba(245,166,35,0.18); color: var(--amber); }
+.pill-green { background: rgba(86,207,114,0.18); color: var(--green); }
+.pill-lime { background: rgba(200,212,0,0.2); color: #9ea800; }
+.border-red { border-color: rgba(226,75,74,0.28) !important; }
+.border-amber { border-color: rgba(245,166,35,0.28) !important; }
+.border-green { border-color: rgba(86,207,114,0.28) !important; }
+.border-lime { border-color: rgba(200,212,0,0.28) !important; }
+</style>
+</head>
+<body>
+
+<!-- SPLASH -->
+<div id="splash">
+  <div class="splash-title">Hábitos <span style="color:var(--lime)">✦</span></div>
+  <div class="splash-sub">Conectando...</div>
+  <div class="splash-dot"></div>
+</div>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-row">
+    <span class="app-wordmark">Hábitos</span>
+    <div class="sync-badge">
+      <div class="sync-dot" id="sync-dot"></div>
+      <span id="sync-label">offline</span>
+    </div>
+  </div>
+  <div class="month-row">
+    <button class="nav-btn" onclick="changeMonth(-1)">‹</button>
+    <span class="month-label" id="month-label"></span>
+    <button class="nav-btn" onclick="changeMonth(1)">›</button>
+  </div>
+  <div class="person-bar">
+    <div class="ptab active-j" id="tab-j" onclick="switchPerson('j')">
+      <div class="ptab-avatar" id="av-j">J</div>
+      <div class="ptab-info">
+        <span class="ptab-name" id="pname-j">James</span>
+        <span class="ptab-pct" id="ppct-j">—</span>
+      </div>
+    </div>
+    <div class="ptab" id="tab-n" onclick="switchPerson('n')">
+      <div class="ptab-avatar" id="av-n">♡</div>
+      <div class="ptab-info">
+        <span class="ptab-name" id="pname-n">Mi amor</span>
+        <span class="ptab-pct" id="ppct-n">—</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="main" id="main"></div>
+
+<!-- NAME MODAL -->
+<div class="modal-bg" id="modal-bg" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-title" id="modal-title">Editar nombre</div>
+    <input class="modal-input" id="modal-input" placeholder="Nombre..." onkeydown="if(event.key==='Enter')saveModalName()" />
+    <div class="modal-btns">
+      <button class="modal-cancel" onclick="closeModal()">Cancelar</button>
+      <button class="modal-save" onclick="saveModalName()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Firebase -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getDatabase, ref, onValue, set, update } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+// ══════════════════════════════════════════════
+//  🔧 CONFIGURA AQUÍ TU FIREBASE
+//  (sigue las instrucciones del README.txt)
+// ══════════════════════════════════════════════
+
+// Import the functions you need from the SDKs you need
+import { initializeApp } from "firebase/app";
+// TODO: Add SDKs for Firebase products that you want to use
+// https://firebase.google.com/docs/web/setup#available-libraries
+
+// Your web app's Firebase configuration
+const firebaseConfig = {
+  apiKey: "AIzaSyAjGwNzVydYn_Qd9o3y3CwcVY6nAcqWwes",
+  authDomain: "mejora-tus-habitos.firebaseapp.com",
+  databaseURL: "https://mejora-tus-habitos-default-rtdb.firebaseio.com",
+  projectId: "mejora-tus-habitos",
+  storageBucket: "mejora-tus-habitos.firebasestorage.app",
+  messagingSenderId: "472895511048",
+  appId: "1:472895511048:web:cdb03cfcac24b424018fbd"
+};
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+
+
+
+
+// ══════════════════════════════════════════════
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+// ── expose globally ──
+window._db = db;
+window._ref = ref;
+window._set = set;
+window._update = update;
+window._onValue = onValue;
+
+window.dispatchEvent(new Event('firebase-ready'));
+</script>
+
+<script>
+// ── CONSTANTS ──
+const MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const DOW = ['D','L','M','M','J','V','S'];
+const TODAY = new Date();
+const DEFAULT_HABITS = ['7pm última comida','8pm Bañarse','8pm No pantallas','9pm Visualización y agradecimiento','10pm dormir'];
+
+let curYear = TODAY.getFullYear();
+let curMonth = TODAY.getMonth();
+let curPerson = 'j';
+let fbData = { j: {}, n: {} }; // full mirror of firebase
+let fbReady = false;
+let unsubscribers = [];
+
+// ── CONSOLIDATION ──
+function consolidInfo(pct) {
+  if (pct >= 80) return { label: 'Consolidado ✓', bar: '#c8d400', tc: 'c-lime', pc: 'pill-lime', bc: 'border-lime' };
+  if (pct >= 60) return { label: 'Consolidando', bar: '#56cf72', tc: 'c-green', pc: 'pill-green', bc: 'border-green' };
+  if (pct >= 33) return { label: 'En progreso', bar: '#f5a623', tc: 'c-amber', pc: 'pill-amber', bc: 'border-amber' };
+  return { label: 'Iniciando', bar: '#e24b4a', tc: 'c-red', pc: 'pill-red', bc: 'border-red' };
+}
+
+// ── FIREBASE HELPERS ──
+function fbPath(...parts) { return parts.join('/'); }
+
+function fbSet(path, value) {
+  if (!fbReady) return;
+  setSyncState('syncing');
+  window._set(window._ref(window._db, path), value)
+    .then(() => setSyncState('online'))
+    .catch(() => setSyncState('error'));
+}
+
+function setSyncState(state) {
+  const dot = document.getElementById('sync-dot');
+  const lbl = document.getElementById('sync-label');
+  dot.className = 'sync-dot';
+  if (state === 'online') { dot.classList.add('online'); lbl.textContent = 'sincronizado'; }
+  else if (state === 'syncing') { dot.classList.add('syncing'); lbl.textContent = 'guardando...'; }
+  else if (state === 'error') { lbl.textContent = 'error de red'; }
+  else { lbl.textContent = 'offline'; }
+}
+
+// ── FIREBASE INIT ──
+window.addEventListener('firebase-ready', () => {
+  fbReady = true;
+
+  // Subscribe to both persons
+  ['j','n'].forEach(p => {
+    const r = window._ref(window._db, `tracker/${p}`);
+    const unsub = window._onValue(r, snap => {
+      const val = snap.val() || {};
+      fbData[p] = val;
+      setSyncState('online');
+      updateTabPcts();
+      if (p === curPerson) render();
+    });
+    unsubscribers.push(unsub);
+  });
+
+  hideSplash();
+});
+
+// Fallback if Firebase config not set
+setTimeout(() => {
+  if (!fbReady) {
+    hideSplash();
+    setSyncState('offline');
+    // Use localStorage as fallback
+    loadFromLocalStorage();
+    render();
+  }
+}, 3000);
+
+function hideSplash() {
+  const s = document.getElementById('splash');
+  s.classList.add('hidden');
+  setTimeout(() => s.remove(), 500);
+}
+
+// ── LOCALSTORAGE FALLBACK ──
+function loadFromLocalStorage() {
+  ['j','n'].forEach(p => {
+    try { fbData[p] = JSON.parse(localStorage.getItem(`ht_${p}`)) || {}; } catch { fbData[p] = {}; }
+  });
+}
+function saveToLocalStorage(p) {
+  try { localStorage.setItem(`ht_${p}`, JSON.stringify(fbData[p])); } catch {}
+}
+
+// ── GETTERS ──
+function getNames() {
+  return {
+    j: fbData.j?.profile?.name || 'James',
+    n: fbData.n?.profile?.name || 'Mi amor'
+  };
+}
+function getHabits(p) {
+  const h = fbData[p]?.habits;
+  if (Array.isArray(h) && h.length > 0) return h;
+  return [...DEFAULT_HABITS];
+}
+function getDotState(p, y, m, i, d) {
+  return fbData[p]?.dots?.[`${y}_${m}`]?.[`${i}_${d}`] || 0;
+}
+
+// ── MONTH NAV ──
+function changeMonth(delta) {
+  curMonth += delta;
+  if (curMonth < 0) { curMonth = 11; curYear--; }
+  if (curMonth > 11) { curMonth = 0; curYear++; }
+  render();
+}
+
+// ── PERSON SWITCH ──
+function switchPerson(p) {
+  curPerson = p;
+  updateTabs();
+  render();
+}
+
+function updateTabs() {
+  const p = curPerson;
+  document.getElementById('tab-j').className = 'ptab' + (p==='j'?' active-j':'');
+  document.getElementById('tab-n').className = 'ptab' + (p==='n'?' active-n':'');
+}
+
+function updateTabPcts() {
+  ['j','n'].forEach(p => {
+    const stats = calcOverall(p);
+    document.getElementById(`ppct-${p}`).textContent = stats.tracked > 0 ? `${stats.pct}% éxito` : 'sin registros';
+    const names = getNames();
+    document.getElementById(`pname-${p}`).textContent = names[p];
+    document.getElementById(`av-${p}`).textContent = names[p].charAt(0).toUpperCase();
+  });
+}
+
+// ── CALC STATS ──
+function calcOverall(p) {
+  const habits = getHabits(p);
+  const daysTotal = new Date(curYear, curMonth+1, 0).getDate();
+  const isNow = curYear===TODAY.getFullYear() && curMonth===TODAY.getMonth();
+  const dayLimit = isNow ? TODAY.getDate() : daysTotal;
+  let done=0, fail=0, tracked=0;
+  habits.forEach((_, i) => {
+    for (let d=1; d<=dayLimit; d++) {
+      const v = getDotState(p, curYear, curMonth, i, d);
+      if (v===1) { done++; tracked++; }
+      else if (v===2) { fail++; tracked++; }
+    }
+  });
+  const pct = tracked > 0 ? Math.round((done/tracked)*100) : 0;
+  return { done, fail, tracked, pct };
+}
+
+function calcHabit(p, i) {
+  const daysTotal = new Date(curYear, curMonth+1, 0).getDate();
+  const isNow = curYear===TODAY.getFullYear() && curMonth===TODAY.getMonth();
+  const dayLimit = isNow ? TODAY.getDate() : daysTotal;
+  let done=0, fail=0, tracked=0;
+  for (let d=1; d<=dayLimit; d++) {
+    const v = getDotState(p, curYear, curMonth, i, d);
+    if (v===1) { done++; tracked++; }
+    else if (v===2) { fail++; tracked++; }
+  }
+  const pct = tracked > 0 ? Math.round((done/tracked)*100) : 0;
+  return { done, fail, tracked, pct };
+}
+
+// ── TOGGLE DOT ──
+window.toggleDot = function(i, d) {
+  const p = curPerson;
+  const cur = getDotState(p, curYear, curMonth, i, d);
+  const next = (cur+1) % 3;
+  if (!fbData[p].dots) fbData[p].dots = {};
+  if (!fbData[p].dots[`${curYear}_${curMonth}`]) fbData[p].dots[`${curYear}_${curMonth}`] = {};
+  fbData[p].dots[`${curYear}_${curMonth}`][`${i}_${d}`] = next;
+  // Firebase write
+  if (fbReady) {
+    fbSet(`tracker/${p}/dots/${curYear}_${curMonth}/${i}_${d}`, next);
+  } else {
+    saveToLocalStorage(p);
+  }
+  // Optimistic re-render
+  render();
+};
+
+// ── RENAME HABIT ──
+window.renameHabit = function(i, val) {
+  if (!val.trim()) return;
+  const p = curPerson;
+  const habits = getHabits(p);
+  habits[i] = val.trim();
+  fbData[p].habits = habits;
+  if (fbReady) fbSet(`tracker/${p}/habits`, habits);
+  else saveToLocalStorage(p);
+};
+
+// ── ADD HABIT ──
+window.addHabit = function() {
+  const inp = document.getElementById('new-habit-input');
+  const val = inp.value.trim();
+  if (!val) return;
+  const p = curPerson;
+  const habits = getHabits(p);
+  habits.push(val);
+  fbData[p].habits = habits;
+  if (fbReady) fbSet(`tracker/${p}/habits`, habits);
+  else saveToLocalStorage(p);
+  inp.value = '';
+  render();
+};
+
+// ── DELETE HABIT ──
+window.deleteHabit = function(i) {
+  if (!confirm('¿Eliminar este hábito y todos sus datos?')) return;
+  const p = curPerson;
+  const habits = getHabits(p);
+  habits.splice(i, 1);
+  fbData[p].habits = habits;
+  // clean dots for this index
+  const mk = `${curYear}_${curMonth}`;
+  const daysTotal = new Date(curYear, curMonth+1, 0).getDate();
+  if (fbData[p]?.dots?.[mk]) {
+    for (let d=1; d<=daysTotal; d++) delete fbData[p].dots[mk][`${i}_${d}`];
+  }
+  if (fbReady) {
+    fbSet(`tracker/${p}/habits`, habits);
+    fbSet(`tracker/${p}/dots/${mk}`, fbData[p]?.dots?.[mk] || {});
+  } else saveToLocalStorage(p);
+  render();
+};
+
+// ── NAME MODAL ──
+window.openModal = function() {
+  const names = getNames();
+  document.getElementById('modal-title').textContent = `Editar nombre — ${curPerson==='j'?'Perfil J':'Perfil N'}`;
+  document.getElementById('modal-input').value = names[curPerson];
+  document.getElementById('modal-bg').classList.add('open');
+  setTimeout(() => document.getElementById('modal-input').focus(), 300);
+};
+window.closeModal = function(e) {
+  if (!e || e.target === document.getElementById('modal-bg')) {
+    document.getElementById('modal-bg').classList.remove('open');
+  }
+};
+window.saveModalName = function() {
+  const val = document.getElementById('modal-input').value.trim();
+  if (!val) return;
+  if (!fbData[curPerson].profile) fbData[curPerson].profile = {};
+  fbData[curPerson].profile.name = val;
+  if (fbReady) fbSet(`tracker/${curPerson}/profile/name`, val);
+  else saveToLocalStorage(curPerson);
+  closeModal();
+  updateTabPcts();
+  render();
+};
+
+// ── RENDER ──
+function render() {
+  document.getElementById('month-label').textContent = `${MONTHS[curMonth]} ${curYear}`;
+  updateTabPcts();
+
+  const p = curPerson;
+  const habits = getHabits(p);
+  const daysTotal = new Date(curYear, curMonth+1, 0).getDate();
+  const isNow = curYear===TODAY.getFullYear() && curMonth===TODAY.getMonth();
+  const todayD = TODAY.getDate();
+  const overall = calcOverall(p);
+  const oi = consolidInfo(overall.pct);
+  const names = getNames();
+  const accentCls = p==='j' ? 'add-btn-j' : 'add-btn-n';
+
+  let html = '';
+
+  // overall card
+  html += `<div class="overall-card ${oi.bc}" onclick="openModal()">
+    <div class="oc-top">
+      <div>
+        <div class="oc-label">Progreso total · ${MONTHS[curMonth]}</div>
+        <div class="oc-status ${oi.tc}">${oi.label}</div>
+        <div class="oc-sub" style="margin-top:3px">Toca para editar nombre · ${names[p]}</div>
+      </div>
+      <div style="text-align:right">
+        <div class="oc-pct ${oi.tc}">${overall.pct}%</div>
+        <div style="font-size:10px;color:var(--muted);font-family:'DM Mono',monospace">${overall.tracked} días</div>
+      </div>
+    </div>
+    <div class="oc-stats">
+      <div class="oc-stat"><div class="oc-stat-val" style="color:var(--green)">${overall.done}</div><div class="oc-stat-lbl">cumplidos</div></div>
+      <div class="oc-stat"><div class="oc-stat-val" style="color:var(--red)">${overall.fail}</div><div class="oc-stat-lbl">fallidos</div></div>
+      <div class="oc-stat"><div class="oc-stat-val">${habits.length}</div><div class="oc-stat-lbl">hábitos</div></div>
+    </div>
+    <div class="pbar-wrap"><div class="pbar-fill" style="width:${overall.pct}%;background:${oi.bar}"></div></div>
+  </div>`;
+
+  // legend
+  html += `<div class="legend">
+    <div class="legend-item"><div class="legend-pip" style="background:var(--red)"></div>&lt;33% Iniciando</div>
+    <div class="legend-item"><div class="legend-pip" style="background:var(--amber)"></div>33–59% En progreso</div>
+    <div class="legend-item"><div class="legend-pip" style="background:var(--green)"></div>60–79% Consolidando</div>
+    <div class="legend-item"><div class="legend-pip" style="background:var(--lime)"></div>≥80% Consolidado</div>
+  </div>`;
+
+  html += `<div class="section-lbl">Hábitos · ${names[p]}</div>`;
+
+  // habit cards
+  habits.forEach((h, i) => {
+    const hs = calcHabit(p, i);
+    const hi = consolidInfo(hs.pct);
+
+    let dotsHtml = '';
+    for (let d=1; d<=daysTotal; d++) {
+      const v = getDotState(p, curYear, curMonth, i, d);
+      const isFuture = isNow && d > todayD;
+      const isToday = isNow && d === todayD;
+      let cls = 'dot';
+      if (!isFuture) { if (v===1) cls+=' done'; else if (v===2) cls+=' fail'; }
+      else cls+=' future';
+      if (isToday) cls+=' today-ring';
+      const dow = DOW[new Date(curYear, curMonth, d).getDay()];
+      dotsHtml += `<div class="dwrap">
+        <span class="dnum">${d}<br><span style="font-size:8px;opacity:.55">${dow}</span></span>
+        <div class="${cls}" onclick="toggleDot(${i},${d})"></div>
+      </div>`;
+    }
+
+    html += `<div class="hcard ${hi.bc}">
+      <div class="hcard-head">
+        <input class="hcard-name-input" value="${h.replace(/"/g,'&quot;')}" onchange="renameHabit(${i},this.value)" />
+        <span class="hcard-badge ${hi.pc}">${hi.label}</span>
+        <button class="hcard-del" onclick="deleteHabit(${i})">✕</button>
+      </div>
+      <div class="hcard-stats">
+        <div class="hcard-mini">
+          <span>${hs.done} ✓ · ${hs.fail} ✗</span>
+          <span class="${hi.tc}">${hs.pct}% · ${hs.tracked} días</span>
+        </div>
+        <div class="pbar-wrap"><div class="pbar-fill" style="width:${hs.pct}%;background:${hi.bar}"></div></div>
+      </div>
+      <div class="dots-scroll"><div class="dots-row">${dotsHtml}</div></div>
+    </div>`;
+  });
+
+  // add habit
+  html += `<div class="add-wrap">
+    <input class="add-input" id="new-habit-input" placeholder="Agregar nuevo hábito..." onkeydown="if(event.key==='Enter')addHabit()" />
+    <button class="add-btn ${accentCls}" onclick="addHabit()">+ Agregar</button>
+  </div>`;
+
+  document.getElementById('main').innerHTML = html;
+}
+
+// ── SERVICE WORKER ──
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+// Initial render (before Firebase)
+render();
+</script>
+</body>
+</html>
